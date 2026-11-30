@@ -366,7 +366,7 @@ static atp_error_t select_keys( atp_callerdata_t data, atp_counter_t index, atp_
 
 static atp_error_t select_onoff( atp_callerdata_t data, atp_counter_t index, atp_itemcfg_t *cfg )
 {
-	acl_entryid_t eid = (acl_entryid_t)data;
+	acl_entryid_t eid = *(const acl_entryid_t *)data;
 	eid &= 0xffff;
 	if( index == 0 )
 	{
@@ -412,7 +412,7 @@ ALWAYS_INLINE u16 calc_step( u16 value )
 
 static atp_error_t step_provider( atp_callerdata_t mixid, atp_counter_t index, atp_itemcfg_t *cfg )
 {
-	u32 mix = (u32)mixid;
+	u32 mix = *(const u32 *)mixid;
 	u16 max = mix & 0xffff;
 	u16 step = mix >> 16;
 	u16 res = step * (index+1);
@@ -424,7 +424,7 @@ static atp_error_t step_provider( atp_callerdata_t mixid, atp_counter_t index, a
 
 static atp_error_t handle_onoff_entry( acl_entryid_t id, acl_elemlen_t codelen, atp_itemval_t *item )
 {
-#define DEFAULT_ONOFF_HANDLER atp_select("选择此项目对应的设置", 2, select_onoff, NULL, (atp_callerdata_t)id, 0, 0, item); 
+#define DEFAULT_ONOFF_HANDLER atp_select("选择此项目对应的设置", 2, select_onoff, NULL, &id, 0, 0, item); 
 #define ONOFF_SAFE_CALLACL( statement ) if( ACHTLIB_SUCCESS != statement ) return DEFAULT_ONOFF_HANDLER;
 
 	if( codelen > 4 )// more than 2 address
@@ -456,13 +456,14 @@ static atp_error_t handle_onoff_entry( acl_entryid_t id, acl_elemlen_t codelen, 
 	// more than two address, should not overwrite values
 	else return DEFAULT_ONOFF_HANDLER;
 
-	atp_error_t res = atp_select( "选择此项目对应的设置", 3, select_onoff, NULL, targetval << 16 | id, 0, 0, item );
+	atp_error_t res = atp_select( "选择此项目对应的设置", 3, select_onoff, NULL, &id, 0, 0, item );
 	if( res == ATP_SUCCESS && *item == 0 )
 	{
 		ee_snprintf( page_strbuf, sizeof(page_strbuf), "默认值：%d", targetval );
 		u16 step = calc_step( targetval );
 		atp_counter_t n = (targetval-1+step)/step;
-		res = atp_select(page_strbuf, n, step_provider, NULL, (atp_callerdata_t)(step<<16|targetval), n, 0, item );
+		u32 mix = ((u32)step << 16) | targetval;
+		res = atp_select(page_strbuf, n, step_provider, NULL, &mix, n, 0, item );
 		if( res == ATP_SUCCESS && *item != targetval )
 			overwrite_current_cheat( 1<<16|id, *item );
 
@@ -753,7 +754,7 @@ static atp_error_t select_unikey( atp_callerdata_t str, atp_counter_t, atp_itemc
 }
 static atp_error_t select_hostkey( atp_callerdata_t dat, atp_counter_t index, atp_itemcfg_t *cfg )
 {
-	phykey_t k = (phykey_t)dat;
+	phykey_t k = *(const phykey_t *)dat;
 	cfg->text = key_name[index];
 	cfg->value = key_val[index];
 	if( k == key_val[index] )
@@ -814,13 +815,13 @@ atp_error_t use_keyremix_page( char *file )
                 {
                     const char *err = keyremix_dump( file );
                     if( !err ) status = DISP_DONE;
-                    else atp_show( 1, disp_str, err );
+                    else atp_show( 1, disp_str, (atp_callerdata_t)err );
                 }
                 else 
                 {
                     const char *err = keyremix_load( file );
                     if( !err ) position = 0;
-                    else atp_show( 1, disp_str, err );
+                    else atp_show( 1, disp_str, (atp_callerdata_t)err );
                 }
             }
             else break;
@@ -858,7 +859,7 @@ atp_error_t use_keyremix_page( char *file )
         else if( status == DISP_KMAP )
         {
             key_remix_t *cur = &g_keyremixConfig[position];
-            res = atp_select( "配置键位功能", REMIX_TYPE_COUNT, select_remixtype, NULL, cur->remix_type, 0, 0, &value );
+            res = atp_select( "配置键位功能", REMIX_TYPE_COUNT, select_remixtype, NULL, NULL, 0, 0, &value );
             if( res == ATP_SUCCESS )
             {
                 if( cur->remix_type != value )
@@ -899,8 +900,8 @@ atp_error_t use_keyremix_page( char *file )
                     break;
                 }
             }
-            if( keys_count == 1 ) res = atp_select("选择实机键位（单选）", 1, select_unikey, NULL, text, 0, 0, &value);
-            else res = atp_select( "选择实机键位（单选）", keys_count, select_hostkey, NULL, cur->device_keys, selected>keys_count?0:selected, 0, &value); 
+            if( keys_count == 1 ) res = atp_select("选择实机键位（单选）", 1, select_unikey, NULL, (atp_callerdata_t)text, 0, 0, &value);
+            else res = atp_select( "选择实机键位（单选）", keys_count, select_hostkey, NULL, &cur->device_keys, selected>keys_count?0:selected, 0, &value); 
             if( res == ATP_SUCCESS )
             {
                 cur->device_keys = value;
