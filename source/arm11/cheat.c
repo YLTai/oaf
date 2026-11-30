@@ -531,8 +531,28 @@ cheat_error_t apply_cheat( int mode, u32 szrom, hookpoint_analyzer *analyzer, u1
     CodeLocation hookpoint[MAX_HOOKPOINT];
     memset( hookpoint, 0, sizeof(hookpoint) );
     int n_hookpoint = 0;
+    // The provider returns serialized 32-bit addresses, not C pointers.
+    // Keep the .hpt format and validate before converting to ROM pointers.
     if( analyzer!=NULL && analyzer->provider != NULL )
-        n_hookpoint = analyzer->provider( analyzer->caller_data, hookpoint );
+    {
+        u32 addresses[MAX_HOOKPOINT] = {0};
+        u32 count = analyzer->provider(analyzer->caller_data, addresses);
+        const uintptr_t base = (uintptr_t)romdata;
+        if(count <= MAX_HOOKPOINT && szrom >= HP_INSTR_SIZE)
+        {
+            for(u32 i = 0; i < count; ++i)
+            {
+                const uintptr_t address = (uintptr_t)addresses[i];
+                if(address < base || address - base > szrom - HP_INSTR_SIZE ||
+                   (address - base) % INSTR_SIZE != 0)
+                {
+                    n_hookpoint = 0;
+                    break;
+                }
+                hookpoint[n_hookpoint++] = (CodeLocation)address;
+            }
+        }
+    }
     if( n_hookpoint == 0 ) 
         n_hookpoint = rom_search_hookpoint( romdata, INSTR_LEN(realend) - 3, hookpoint ); // hook point need at least 3 instructions
     if( n_hookpoint == 0 ) return CCHT_NO_IRQ;
