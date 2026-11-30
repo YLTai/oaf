@@ -1,0 +1,74 @@
+name: Build OAF RTS
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test transport protocol
+        run: |
+          cc -std=c17 -Wall -Wextra -Werror -O2 -pthread -Iinclude tools/rts-probe/test_protocol.c -o /tmp/rts-test
+          /tmp/rts-test
+      - name: Test with sanitizers
+        run: |
+          cc -std=c17 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread -Iinclude tools/rts-probe/test_protocol.c -o /tmp/rts-test-san
+          /tmp/rts-test-san
+  firmware:
+    needs: protocol
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkitarm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install host tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends gcc g++ make git python3
+      - name: Build pinned helper tools
+        run: |
+          git clone https://github.com/profi200/dma330as.git /tmp/dma330as
+          git -C /tmp/dma330as checkout --detach 61a8748b67eabc74b76af93af9bb3fcf83d5667e
+          make -C /tmp/dma330as VERS_STRING=v0.0 VERS_MAJOR=0 VERS_MINOR=0
+          git clone https://github.com/derrekr/ctr_firm_builder.git /tmp/ctr_firm_builder
+          git -C /tmp/ctr_firm_builder checkout --detach 3dd773dfe331962d073876b26ddcd38b3e79294e
+          git -C /tmp/ctr_firm_builder submodule update --init --recursive
+          make -C /tmp/ctr_firm_builder
+          install -m755 /tmp/dma330as/dma330as /usr/local/bin/dma330as
+          install -m755 /tmp/ctr_firm_builder/firm_builder /usr/local/bin/firm_builder
+      - name: Compile firmware and probe
+        run: |
+          export DEVKITARM="${DEVKITARM:-/opt/devkitpro/devkitARM}"
+          export PATH="$DEVKITARM/bin:/opt/devkitpro/tools/bin:$PATH"
+          arm-none-eabi-gcc --version
+          make VERS_STRING=v0.1-rts-probe VERS_MAJOR=0 VERS_MINOR=1
+          python3 tools/rts-probe/build_probe.py
+      - name: Stage test artifacts
+        run: |
+          mkdir -p dist/luma/payloads dist/roms/gba dist/licenses
+          test -s open_agb_firm.firm
+          cp open_agb_firm.firm dist/luma/payloads/oaf-rts-probe.firm
+          cp tools/rts-probe/rts_probe.gba dist/roms/gba/
+          cp RTS_PROBE_README_zh.md README.md dist/
+          cp LICENSE.txt dist/licenses/GPL-3.0.txt
+          cp libn3ds/thirdparty/fatfs/LICENSE.txt dist/licenses/FatFs.txt
+          cp thirdparty/inih/LICENSE.txt dist/licenses/inih.txt
+          (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oaf-rts-probe-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
