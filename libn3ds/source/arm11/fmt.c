@@ -75,6 +75,14 @@ This code is based on a file that contains the following:
 
 #define IS_DIGIT(c) ((c) >= '0' && (c) <= '9')
 
+// OAF: use a bounded C17 string scan without POSIX strnlen declarations.
+static size_t boundedStringLength(const char *s, size_t limit)
+{
+	size_t len = 0;
+	while(len < limit && s[len] != '\0') len++;
+	return len;
+}
+
 static s32 skipAtoi(const char **s)
 {
 	s32 i = 0;
@@ -288,7 +296,7 @@ u32 ee_vsnprintf(char *buf, u32 size, const char *fmt, va_list args)
 			{
 				char *s = va_arg(args, char *);
 				if(!s) s = "<NULL>";
-				u32 len = (precision != -1) ? strnlen(s, precision) : strlen(s);
+				u32 len = (precision != -1) ? boundedStringLength(s, (size_t)precision) : strlen(s);
 				if(!(flags & LEFT))
 					while((s32)len < fieldWidth--)
 					{
@@ -415,7 +423,7 @@ __attribute__ ((format (printf, 1, 2))) u32 ee_printf(const char *const fmt, ...
 
 u32 ee_puts(const char *const str)
 {
-	con_write(NULL, NULL, str, strnlen(str, 512));
+	con_write(NULL, NULL, str, boundedStringLength(str, 512));
 	con_write(NULL, NULL, "\n", 1);
 	return 0;
 }

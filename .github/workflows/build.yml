@@ -51,6 +51,7 @@ jobs:
         run: |
           export DEVKITARM="${DEVKITARM:-/opt/devkitpro/devkitARM}"
           export PATH="$DEVKITARM/bin:/opt/devkitpro/tools/bin:$PATH"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           arm-none-eabi-gcc --version
           make VERS_STRING=v0.1-rts-probe VERS_MAJOR=0 VERS_MINOR=1
           python3 tools/rts-probe/build_probe.py
