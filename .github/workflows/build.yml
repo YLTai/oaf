@@ -19,10 +19,16 @@ jobs:
         run: |
           cc -std=c17 -Wall -Wextra -Werror -O2 -pthread -Iinclude tools/rts-probe/test_protocol.c -o /tmp/rts-test
           /tmp/rts-test
+      - name: Test 256 KiB demo save/load
+        run: |
+          cc -std=c17 -Wall -Wextra -Werror -O2 -pthread -Iinclude tools/rts-probe/test_demo.c -o /tmp/rts-demo-test
+          /tmp/rts-demo-test
       - name: Test with sanitizers
         run: |
           cc -std=c17 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread -Iinclude tools/rts-probe/test_protocol.c -o /tmp/rts-test-san
           /tmp/rts-test-san
+          cc -std=c17 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread -Iinclude tools/rts-probe/test_demo.c -o /tmp/rts-demo-test-san
+          /tmp/rts-demo-test-san
   firmware:
     needs: protocol
     runs-on: ubuntu-24.04

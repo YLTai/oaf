@@ -15,6 +15,7 @@ static const char *const banks[2]={
 };
 static u8 block[DEMO_RECORD] ALIGN(32);
 static u8 header[DEMO_HEADER] ALIGN(32);
+static char demoLog[256] ALIGN(32);
 static u16 oldSel,oldVal;
 static bool ownsPad,ready;
 static unsigned counter;
@@ -65,6 +66,13 @@ static void screen(const char *msg) {
     ee_puts("A: advance   X: quick save");
     ee_puts("Y: quick load   POWER: exit");
     ee_puts(msg);
+    ee_snprintf(demoLog,sizeof demoLog,"OAF RTS demo v0.2\ncounter=%u\nstatus=%s\n",counter,msg);
+    FHandle f;
+    if(fOpen(&f,"sdmc:/3ds/open_agb_firm/rts_demo.log",FA_CREATE_ALWAYS|FA_WRITE)==RES_OK) {
+        Result r=writeBytes(f,demoLog,strlen(demoLog));
+        if(r==RES_OK) r=fSync(f);
+        (void)closeFile(f,r);
+    }
 }
 static void failBus(RtsProbeBus *b,const char *stage) {
     writeBus(b->context,RTS_ABORT); ready=false;
@@ -97,6 +105,7 @@ static void save(void) {
     if(inspectBank(0,&g[0]) || inspectBank(1,&g[1])) { screen("SD read error. Not overwritten."); return; }
     unsigned bank=g[0]<=g[1]?0:1, gen=g[0]>g[1]?g[0]:g[1];
     if(gen==~0u) { screen("Generation limit reached."); return; }
+    screen("Saving full EWRAM...");
     FHandle f; Result r=fOpen(&f,banks[bank],FA_CREATE_ALWAYS|FA_WRITE);
     if(r!=RES_OK) { screen("Cannot open snapshot."); return; }
     memset(header,0,sizeof header); r=writeBytes(f,header,sizeof header);
@@ -134,6 +143,7 @@ static void load(void) {
     if(inspectBank(0,&g[0]) || inspectBank(1,&g[1])) { screen("SD read error."); return; }
     unsigned bank=g[1]>g[0]?1:0;
     if(!g[bank]) { screen("No valid snapshot."); return; }
+    screen("Loading full EWRAM...");
     FHandle f; Result r=fOpen(&f,banks[bank],FA_OPEN_EXISTING|FA_READ);
     if(r!=RES_OK) { screen("Cannot reopen snapshot."); return; }
     r=readBytes(f,header,sizeof header);

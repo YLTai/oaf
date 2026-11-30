@@ -16,6 +16,8 @@ void gbaDemoMain(void)
     IME=0; DISPCNT=0; COLOR=0x7c00;
     for(unsigned i=0;i<DEMO_SIZE;++i) EWRAM[i]=rtsPattern(i);
     demoPut32(EWRAM,0);
+    KEYCNT=0;
+    if(!rtsWait(&b,RTS_MASK,RTS_IDLE,RTS_START_POLLS)) goto failed;
     KEYCNT=RTS_READY;
     for(;;) {
         unsigned cmd=KEYINPUT&RTS_MASK;
