@@ -1017,6 +1017,10 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 				g_oafConfig.scaler = 2;
 				saveType = SAVE_TYPE_NONE;
 				if(!rtsProbeMarkStarted()) { res = RES_FR_DISK_ERR; break; }
+				// Keep ARM11's own console independent of GBA frame capture.
+				consoleClear();
+				ee_puts("OAF RTS probe v1\nPreparing GBA mode...");
+				GFX_setForceBlack(false, false);
 				*filePath = '\0';
 			}
 			else
@@ -1050,9 +1054,12 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 #ifdef NDEBUG
 				// Force black and turn the backlight off on the bottom screen.
 				// Don't turn the backlight off on 2DS (1 panel).
-				if( g_oafConfig.scaler==3 ) GFX_setForceBlack(true, false);
-				else GFX_setForceBlack(false, true);
-				if(MCU_getSystemModel() != 3) GFX_powerOffBacklights(g_oafConfig.scaler==3 ? GFX_BLIGHT_TOP : GFX_BLIGHT_BOT);
+				if(!rts_probe_active)
+				{
+					if( g_oafConfig.scaler==3 ) GFX_setForceBlack(true, false);
+					else GFX_setForceBlack(false, true);
+					if(MCU_getSystemModel() != 3) GFX_powerOffBacklights(g_oafConfig.scaler==3 ? GFX_BLIGHT_TOP : GFX_BLIGHT_BOT);
+				}
 #endif
 
 				// Initialize the legacy frame buffer and frame handler.
@@ -1082,14 +1089,23 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 					patchGbaGpuCmdList(g_oafConfig.scaler, use_border);
 					// @MERGE 231006 END
 				}
-				createTask(0x800, 3, gbaGfxHandler, (void*)frameReadyEvent);
+				// Probe can still report via the bottom console if capture fails.
+				if(!rts_probe_active || frameReadyEvent != 0)
+					createTask(0x800, 3, gbaGfxHandler, (void*)frameReadyEvent);
 				g_frameReadyEvent = frameReadyEvent;
 
 				// Adjust gamma table and sync LgyFb start with LCD VBlank.
 				adjustGammaTableForGba();
 				GFX_waitForVBlank0();
+				if(rts_probe_active)
+					ee_puts("Running memory round trip...");
 				LGY11_switchMode();
-				if(rts_probe_active) rtsProbeRun();
+				if(rts_probe_active)
+				{
+					rtsProbeRun();
+					ee_printf("Frame event: %s\n", frameReadyEvent != 0 ? "created" : "unavailable");
+					ee_puts("POWER: turn off");
+				}
 			}
 		} while(0);
 	}

@@ -25,7 +25,7 @@ make clean
 make USE_FIRMTOOL=1 VERS_STRING=v0.0-rts-probe VERS_MAJOR=0 VERS_MINOR=0
 ```
 
-若使用 `firm_builder`，去掉 `USE_FIRMTOOL=1`。原项目的 Makefile 通过 git 提取版本，但上传的 zip 没有 `.git`，所以显式传入版本号。这里未验证完整 FIRM 编译及链接。
+若使用 `firm_builder`，去掉 `USE_FIRMTOOL=1`。原项目的 Makefile 通过 git 提取版本，但上传的 zip 没有 `.git`，所以显式传入版本号。GitHub Actions 已成功编译并链接 FIRM；具体构建结果见仓库 Actions。
 
 ### 测试 ROM
 
@@ -53,7 +53,7 @@ python3 tools/rts-probe/build_probe.py
 | 绿色 | ARM7 全部 4096 字节恢复并校验通过 |
 | 红色 | 超时、协议错误或数据校验失败 |
 
-颜色仅说明 ARM7 侧状态；完整成功还应确认 `rts_probe.log`。原项目 GPU/帧捕获未作重写，显示异常本身不证明通信失败。
+颜色仅说明 ARM7 侧状态；完整成功还应确认 `rts_probe.log`。原项目 GPU/帧捕获未作重写，显示异常本身不证明通信失败。新版在下屏 ARM11 控制台独立显示进度、PASS/FAIL、收发字节数、日志写入结果及关机提示，不依赖上屏 GBA 颜色。帧事件已创建不代表画面已成功渲染。
 
 ## 3. 诊断结果
 
@@ -62,7 +62,7 @@ python3 tools/rts-probe/build_probe.py
 - `rts_probe.log`：每次测试开始前写 `RUNNING`，结束后尝试写 `PASS` 或 `FAIL`。如果只剩 `RUNNING`，说明未能完成或记录结束状态，不能当作成功。
 - `rts_probe.bin`：仅为诊断用的 4096 字节数据，每次成功捕获后覆盖；不属于 `.sav` 或可读档的快照。失败时可能保留旧数据，需结合本次日志判断。
 
-成功日志示例（并非已取得的真机输出）：
+成功日志格式（2026-11-30 用户反馈的真机日志已达到 PASS、COMPLETE、收发各 4096 字节、fs_result=0；上屏颜色未显示，显示链路仍待验证）：
 
 ```text
 OAF RTS probe v1
@@ -98,7 +98,7 @@ cc -std=c17 -Wall -Wextra -Werror -O2 -pthread -Iinclude \
 /tmp/rts_protocol_test
 ```
 
-已执行：ARM7TDMI 目标 ROM 交叉编译、链接、二进制生成及 ROM 头校验；共享协议十次完整 4096 字节双向文件回读模拟、超时、对端错误和故意字节损坏测试；ARM11 新模块及接入文件的宿主机 C 语法检查。PC 测试模拟寄存器，不代表真实 Legacy 寄存器时序。未执行完整 3DS FIRM 编译或真机测试；不保证寄存器通道在硬件上有效。
+已执行：ARM7TDMI 目标 ROM 交叉编译、链接、二进制生成及 ROM 头校验；共享协议十次完整 4096 字节双向文件回读模拟、超时、对端错误和故意字节损坏测试；ARM11 新模块及接入文件的宿主机 C 语法检查。PC 测试模拟寄存器，不代表真实 Legacy 寄存器时序。GitHub Actions 已通过完整 3DS FIRM 构建。2026-11-30 收到一次用户真机 PASS 日志；其他机型、重复测试、吞吐率及显示仍需验证。
 
 ## 5. 下一阶段（通过真机测试后）
 

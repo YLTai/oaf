@@ -4,6 +4,7 @@
 #include "arm11/rts_probe.h"
 #include "arm11/drivers/lgy11.h"
 #include "arm11/fmt.h"
+#include "arm11/console.h"
 #include "fs.h"
 #include "rts_probe_protocol.h"
 
@@ -128,5 +129,9 @@ finish:
         "mismatch=%u (4096 means none)\nfs_result=%u\npolls_used=%u\n",
         status, stage, rx, RTS_PROBE_SIZE, tx, RTS_PROBE_SIZE, b.last,
         mismatch, (unsigned)io, RTS_TOTAL_POLLS - b.remaining);
-    writeExact(PROBE_LOG, logBuf, strlen(logBuf));
+    // Do not rely on the GBA backdrop or the GPU to show the test result.
+    consoleClear();
+    ee_puts(logBuf);
+    const Result logResult = writeExact(PROBE_LOG, logBuf, strlen(logBuf));
+    ee_printf("Log write: %s (%u)\n", logResult == RES_OK ? "OK" : "FAIL", (unsigned)logResult);
 }
