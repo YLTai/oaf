@@ -53,15 +53,16 @@ jobs:
           export PATH="$DEVKITARM/bin:/opt/devkitpro/tools/bin:$PATH"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           arm-none-eabi-gcc --version
-          make VERS_STRING=v0.1-rts-probe VERS_MAJOR=0 VERS_MINOR=1
+          make VERS_STRING=v0.2-rts-demo VERS_MAJOR=0 VERS_MINOR=2
           python3 tools/rts-probe/build_probe.py
+          python3 tools/rts-probe/build_probe.py --demo
       - name: Stage test artifacts
         run: |
           mkdir -p dist/luma/payloads dist/roms/gba dist/licenses
           test -s open_agb_firm.firm
           cp open_agb_firm.firm dist/luma/payloads/oaf-rts-probe.firm
-          cp tools/rts-probe/rts_probe.gba dist/roms/gba/
-          cp RTS_PROBE_README_zh.md README.md dist/
+          cp tools/rts-probe/rts_probe.gba tools/rts-probe/rts_demo.gba dist/roms/gba/
+          cp RTS_PROBE_README_zh.md RTS_DEMO_README_zh.md README.md dist/
           cp LICENSE.txt dist/licenses/GPL-3.0.txt
           cp libn3ds/thirdparty/fatfs/LICENSE.txt dist/licenses/FatFs.txt
           cp thirdparty/inih/LICENSE.txt dist/licenses/inih.txt

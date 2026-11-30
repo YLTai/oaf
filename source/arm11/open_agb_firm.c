@@ -47,6 +47,7 @@
 #include "arm11/pages.h"
 #include "arm11/open_agb_firm.h"
 #include "arm11/rts_probe.h"
+#include "arm11/rts_demo.h"
 #include "kernel.h"
 #include "kevent.h"
 #include "arm11/drivers/codec.h"
@@ -115,6 +116,7 @@ static KHandle g_frameReadyEvent = 0;
 static u16 detect_cheatKey = 0;
 static bool use_border = false;
 static bool rts_probe_active = false;
+static bool rts_demo_active = false;
 
 #ifndef NDEBUG
 u8 dump_patched_rom = 0;
@@ -307,7 +309,8 @@ static Result loadGbaRom(char * path, u32 *const romSizeOut)
 			if( res != RES_OK ) { fClose(f); return res; }
 			fClose(f);
 			if(read != fileSize) return RES_OUT_OF_RANGE;
-			rts_probe_active = rtsProbeIsRom(ptr, fileSize);
+			rts_demo_active = rtsDemoIsRom(ptr, fileSize);
+			rts_probe_active = rts_demo_active || rtsProbeIsRom(ptr, fileSize);
 		// @MERGE 231006 END
 
 			// use the gbaatm cheat
@@ -1016,10 +1019,10 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 				g_oafConfig.haltMode = HALT_MODE_POWEROFF;
 				g_oafConfig.scaler = 2;
 				saveType = SAVE_TYPE_NONE;
-				if(!rtsProbeMarkStarted()) { res = RES_FR_DISK_ERR; break; }
+				if(!rts_demo_active && !rtsProbeMarkStarted()) { res = RES_FR_DISK_ERR; break; }
 				// Keep ARM11's own console independent of GBA frame capture.
 				consoleClear();
-				ee_puts("OAF RTS probe v1\nPreparing GBA mode...");
+				ee_puts(rts_demo_active ? "OAF RTS demo v0.2\nPreparing GBA mode..." : "OAF RTS probe v1\nPreparing GBA mode...");
 				GFX_setForceBlack(false, false);
 				*filePath = '\0';
 			}
@@ -1102,9 +1105,12 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 				LGY11_switchMode();
 				if(rts_probe_active)
 				{
+					if(rts_demo_active) rtsDemoInit();
+					else {
 					rtsProbeRun();
 					ee_printf("Frame event: %s\n", frameReadyEvent != 0 ? "created" : "unavailable");
 					ee_puts("POWER: turn off");
+					}
 				}
 			}
 		} while(0);
@@ -1119,13 +1125,14 @@ Result oafInitAndRun( char *firm_path, bool *direct_off )
 
 void oafUpdate(void)
 {
-	if(rts_probe_active) { TIMER_sleepMs(16); return; }
+	if(rts_probe_active) { if(rts_demo_active) rtsDemoUpdate(); TIMER_sleepMs(16); return; }
 	keyremix_update( detect_cheatKey );
 	waitForEvent(g_frameReadyEvent);
 }
 
 void oafFinish(void)
 {
+	if(rts_demo_active) rtsDemoFinish();
 	LGYFB_deinit();
 	// @MERGE 231006 START
 	// if(g_frameReadyEvent != 0)
